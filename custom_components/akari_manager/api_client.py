@@ -12,7 +12,6 @@ from .const import (
     API_CONFIG_SECTION,
     API_DEVICES,
     API_DIAGNOSTICS,
-    API_RELOAD,
     API_RESTART,
     API_STATUS,
     API_SYSTEM_INFO,
@@ -105,10 +104,6 @@ class AkariApiClient:
         """PUT /api/config/{section} — update a config section."""
         path = API_CONFIG_SECTION.format(section=section)
         return await self._request("PUT", path, json=data)
-
-    async def reload_config(self) -> dict:
-        """POST /api/config/reload — reload config without restart."""
-        return await self._request("POST", API_RELOAD)
 
     async def restart(self) -> dict:
         """POST /api/system/restart — restart the Akari service."""

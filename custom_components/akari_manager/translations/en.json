@@ -56,31 +56,5 @@
       "cannot_connect": "Unable to connect with the new settings.",
       "invalid_auth": "Invalid API key."
     }
-  },
-  "entity": {
-    "sensor": {
-      "ram_used": {
-        "name": "RAM Used"
-      },
-      "ram_total": {
-        "name": "RAM Total"
-      },
-      "uptime": {
-        "name": "Uptime"
-      }
-    },
-    "binary_sensor": {
-      "overlay_active": {
-        "name": "Overlay Filesystem"
-      }
-    },
-    "button": {
-      "restart_service": {
-        "name": "Restart Service"
-      },
-      "reload_config": {
-        "name": "Reload Config"
-      }
-    }
   }
 }

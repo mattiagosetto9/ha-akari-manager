@@ -56,31 +56,5 @@
       "cannot_connect": "Impossibile connettersi con le nuove impostazioni.",
       "invalid_auth": "API key non valida."
     }
-  },
-  "entity": {
-    "sensor": {
-      "ram_used": {
-        "name": "RAM Utilizzata"
-      },
-      "ram_total": {
-        "name": "RAM Totale"
-      },
-      "uptime": {
-        "name": "Uptime"
-      }
-    },
-    "binary_sensor": {
-      "overlay_active": {
-        "name": "Filesystem Overlay"
-      }
-    },
-    "button": {
-      "restart_service": {
-        "name": "Riavvia Servizio"
-      },
-      "reload_config": {
-        "name": "Ricarica Config"
-      }
-    }
   }
 }

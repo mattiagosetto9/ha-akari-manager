@@ -5,8 +5,6 @@ Custom component that integrates Akari firmware nodes into Home Assistant.
 ## Features
 
 - **MQTT Discovery**: automatically finds Akari devices from retained `home/+/info` messages
-- **Diagnostic entities**: RAM used/total, uptime, overlay filesystem status
-- **Action buttons**: Restart Service, Reload Config
 - **Sidebar panel**: real-time diagnostics (MCP, PCA, PCF, GPIO, Modbus, DS18B20, INA3221) + schema-aware config editor
 - **HA Services**: read/write config sections via `akari_manager.*` services
 
@@ -90,11 +88,13 @@ Fetches the list of devices and their states from the Akari device.
 
 ## Device layout
 
-Each Akari device becomes one HA device:
+Akari Manager creates no entities and no devices. Each Akari instance is a single HA device created by the firmware via MQTT Discovery; besides lights, switches, covers and sensors it includes the diagnostics:
 
 ```
-Device: "Akari Zona Notte"
-  Sensors:        RAM Used · RAM Total · Uptime
-  Binary sensors: Overlay FS
-  Buttons:        Restart Service · Reload Config
+Device: "Akari Zona Notte" (MQTT)
+  Sensors:        RAM Utilizzata · RAM Totale · Uptime
+  Binary sensors: Filesystem Overlay
+  Buttons:        Riavvia Servizio
 ```
+
+Upgrading from 2.5.x removes the old Akari Manager entities and devices; the firmware recreates the same entity ids under the MQTT device.

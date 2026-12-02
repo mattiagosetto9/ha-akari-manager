@@ -21,12 +21,10 @@ from .const import (
     CONF_DEVICE_ID,
     CONFIG_SECTIONS,
     DOMAIN,
-    PLATFORMS,
     SERVICE_GET_CONFIG_SECTION,
     SERVICE_GET_DEVICES,
     SERVICE_UPDATE_CONFIG_SECTION,
 )
-from .coordinator import AkariCoordinator
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -74,7 +72,8 @@ async def _async_register_panel(hass: HomeAssistant) -> None:
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    """Set up Akari Manager from a config entry."""
+    _remove_legacy_entities_and_devices(hass, entry)
+
     await _async_register_panel(hass)
 
     api_url: str = entry.data[CONF_API_URL]
@@ -84,7 +83,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     session = async_get_clientsession(hass)
     client = AkariApiClient(api_url, api_key, session)
 
-    # Verify connectivity at setup time
     try:
         await client.get_status()
     except AkariAuthError as err:
@@ -93,84 +91,57 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     except AkariConnectionError as err:
         raise ConfigEntryNotReady(f"Cannot connect to Akari at {api_url}: {err}") from err
 
-    coordinator = AkariCoordinator(hass, client, device_id)
-    await coordinator.async_config_entry_first_refresh()
+    hass.data.setdefault(DOMAIN, {})[entry.entry_id] = client
 
-    hass.data.setdefault(DOMAIN, {})[entry.entry_id] = coordinator
-
-    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
-
-    # Cleanup old entities no longer provided (module status, cpu_temp, modbus_adapter_status)
-    _cleanup_stale_entities(hass, entry, device_id)
-
-    # Register HA services (only once, on first entry setup)
     if not hass.services.has_service(DOMAIN, SERVICE_GET_CONFIG_SECTION):
         _register_services(hass)
 
     return True
 
 
-def _cleanup_stale_entities(
-    hass: HomeAssistant, entry: ConfigEntry, device_id: str
-) -> None:
-    """Remove entities from old versions that are no longer created."""
+def _remove_legacy_entities_and_devices(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    from homeassistant.helpers import device_registry as dr
     from homeassistant.helpers import entity_registry as er
 
-    registry = er.async_get(hass)
+    entity_registry = er.async_get(hass)
+    for entity_entry in er.async_entries_for_config_entry(entity_registry, entry.entry_id):
+        _LOGGER.info("Removing legacy entity %s", entity_entry.entity_id)
+        entity_registry.async_remove(entity_entry.entity_id)
 
-    # Unique IDs of entities removed in v2.2+ (module status moved to firmware MQTT discovery)
-    stale_unique_ids = {
-        f"{device_id}_module_mqtt",
-        f"{device_id}_module_mcp",
-        f"{device_id}_module_gpio",
-        f"{device_id}_module_modbus",
-        f"{device_id}_module_ds18b20",
-        f"{device_id}_modbus_adapter_status",
-        f"{device_id}_cpu_temp",
-    }
-
-    for entity_entry in er.async_entries_for_config_entry(registry, entry.entry_id):
-        if entity_entry.unique_id in stale_unique_ids:
-            _LOGGER.info(
-                "Removing stale entity %s (%s)",
-                entity_entry.entity_id,
-                entity_entry.unique_id,
-            )
-            registry.async_remove(entity_entry.entity_id)
+    device_registry = dr.async_get(hass)
+    for device_entry in dr.async_entries_for_config_entry(device_registry, entry.entry_id):
+        _LOGGER.info("Removing legacy device %s (%s)", device_entry.name, device_entry.id)
+        device_registry.async_remove_device(device_entry.id)
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    """Unload a config entry."""
-    unload_ok = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
-    if unload_ok:
-        hass.data[DOMAIN].pop(entry.entry_id)
-        if not hass.data[DOMAIN]:
-            # Last entry removed — clean up services
-            for service in (
-                SERVICE_GET_CONFIG_SECTION,
-                SERVICE_UPDATE_CONFIG_SECTION,
-                SERVICE_GET_DEVICES,
-            ):
-                hass.services.async_remove(DOMAIN, service)
-            hass.data.pop(DOMAIN)
-    return unload_ok
+    hass.data.get(DOMAIN, {}).pop(entry.entry_id, None)
+    if not hass.data.get(DOMAIN):
+        for service in (
+            SERVICE_GET_CONFIG_SECTION,
+            SERVICE_UPDATE_CONFIG_SECTION,
+            SERVICE_GET_DEVICES,
+        ):
+            hass.services.async_remove(DOMAIN, service)
+        hass.data.pop(DOMAIN, None)
+    return True
 
 
 def _register_services(hass: HomeAssistant) -> None:
     """Register akari_manager HA services."""
 
-    def _get_coordinator(entry_id: str) -> AkariCoordinator:
-        coordinator = hass.data.get(DOMAIN, {}).get(entry_id)
-        if coordinator is None:
+    def _get_client(entry_id: str) -> AkariApiClient:
+        client = hass.data.get(DOMAIN, {}).get(entry_id)
+        if client is None:
             raise ValueError(f"No active Akari entry with id '{entry_id}'")
-        return coordinator
+        return client
 
     async def handle_get_config_section(call: ServiceCall) -> None:
         entry_id: str = call.data["entry_id"]
         section: str = call.data["section"]
-        coordinator = _get_coordinator(entry_id)
+        client = _get_client(entry_id)
         try:
-            data = await coordinator.client.get_config_section(section)
+            data = await client.get_config_section(section)
         except (AkariConnectionError, AkariAuthError) as err:
             _LOGGER.error("get_config_section failed: %s", err)
             pn_create(
@@ -192,9 +163,9 @@ def _register_services(hass: HomeAssistant) -> None:
         entry_id: str = call.data["entry_id"]
         section: str = call.data["section"]
         new_data: dict = call.data["data"]
-        coordinator = _get_coordinator(entry_id)
+        client = _get_client(entry_id)
         try:
-            result = await coordinator.client.update_config_section(section, new_data)
+            result = await client.update_config_section(section, new_data)
         except (AkariConnectionError, AkariAuthError) as err:
             _LOGGER.error("update_config_section failed: %s", err)
             pn_create(
@@ -217,9 +188,9 @@ def _register_services(hass: HomeAssistant) -> None:
 
     async def handle_get_devices(call: ServiceCall) -> None:
         entry_id: str = call.data["entry_id"]
-        coordinator = _get_coordinator(entry_id)
+        client = _get_client(entry_id)
         try:
-            devices = await coordinator.client.get_devices()
+            devices = await client.get_devices()
         except (AkariConnectionError, AkariAuthError) as err:
             _LOGGER.error("get_devices failed: %s", err)
             pn_create(
