@@ -66,5 +66,13 @@
       "invalid_auth": "Invalid API key.",
       "different_device": "A different Akari device answers at this address."
     }
+  },
+  "selector": {
+    "method": {
+      "options": {
+        "mqtt": "Discover via MQTT",
+        "manual": "Enter manually"
+      }
+    }
   }
 }

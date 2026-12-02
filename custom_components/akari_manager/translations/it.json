@@ -66,5 +66,13 @@
       "invalid_auth": "API key non valida.",
       "different_device": "A questo indirizzo risponde un altro dispositivo Akari."
     }
+  },
+  "selector": {
+    "method": {
+      "options": {
+        "mqtt": "Cerca via MQTT",
+        "manual": "Inserisci a mano"
+      }
+    }
   }
 }

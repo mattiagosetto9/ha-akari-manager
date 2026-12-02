@@ -56,14 +56,14 @@ class AkariApiClient:
             async with asyncio.timeout(REQUEST_TIMEOUT):
                 response = await self._session.request(method, url, headers=self._headers(), json=json)
                 body = await response.json(content_type=None)
-        except (aiohttp.ClientError, asyncio.TimeoutError, ValueError) as err:
-            raise AkariConnectionError(f"Cannot connect to Akari at {url}: {err}") from err
+        except (TimeoutError, aiohttp.ClientError, ValueError) as err:
+            raise AkariConnectionError(f"Akari non raggiungibile su {url}: {err}") from err
 
         if response.status in (401, 403):
-            raise AkariAuthError("Invalid API key")
+            raise AkariAuthError("API key non valida")
         if not response.ok:
             message = body.get("error") if isinstance(body, dict) else None
-            raise AkariRequestError(message or f"Unexpected response {response.status} from {url}")
+            raise AkariRequestError(message or f"Risposta inattesa {response.status} da {url}")
         return body
 
     async def get_status(self) -> dict:
@@ -97,7 +97,7 @@ class AkariApiClient:
 
     async def get_config_sections(self, sections: list[str]) -> dict[str, dict]:
         results = await asyncio.gather(*(self.get_config_section(s) for s in sections))
-        return dict(zip(sections, results))
+        return dict(zip(sections, results, strict=True))
 
     async def update_config_section(self, section: str, data: dict) -> dict:
         return await self._request("PUT", API_CONFIG_SECTION.format(section=section), json=data)

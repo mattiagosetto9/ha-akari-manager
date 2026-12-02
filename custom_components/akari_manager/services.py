@@ -5,7 +5,6 @@ import logging
 from collections.abc import Awaitable, Callable
 
 import voluptuous as vol
-
 from homeassistant.components.persistent_notification import async_create as pn_create
 from homeassistant.core import HomeAssistant, ServiceCall, callback
 from homeassistant.helpers import config_validation as cv
@@ -36,7 +35,7 @@ def _service(hass: HomeAssistant, key: str, run: Callable[[AkariApiClient, Servi
         entry_id = call.data["entry_id"]
         client = hass.data.get(DOMAIN, {}).get(entry_id)
         if client is None:
-            raise ValueError(f"No active Akari entry with id '{entry_id}'")
+            raise ValueError(f"Nessun dispositivo Akari attivo con id '{entry_id}'")
         try:
             message = await run(client, call)
         except AkariError as err:

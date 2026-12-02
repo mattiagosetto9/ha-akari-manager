@@ -31,9 +31,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     try:
         await client.get_status()
     except AkariAuthError as err:
-        raise ConfigEntryAuthFailed(f"Invalid API key for {entry.data[CONF_DEVICE_ID]}") from err
+        raise ConfigEntryAuthFailed(f"API key non valida per {entry.data[CONF_DEVICE_ID]}") from err
     except (AkariConnectionError, AkariRequestError) as err:
-        raise ConfigEntryNotReady(f"Cannot connect to Akari at {client.api_url}: {err}") from err
+        raise ConfigEntryNotReady(str(err)) from err
 
     hass.data.setdefault(DOMAIN, {})[entry.entry_id] = client
     async_register_services(hass)
