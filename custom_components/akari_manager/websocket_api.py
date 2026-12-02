@@ -136,6 +136,7 @@ async def ws_config_get(hass, connection, msg):
     connection.send_result(msg["id"], data)
 
 
+@websocket_api.require_admin
 @websocket_api.websocket_command(
     {
         vol.Required("type"): "akari_manager/config_update",
@@ -161,6 +162,7 @@ async def ws_config_update(hass, connection, msg):
     connection.send_result(msg["id"], result)
 
 
+@websocket_api.require_admin
 @websocket_api.websocket_command(
     {
         vol.Required("type"): "akari_manager/restart",

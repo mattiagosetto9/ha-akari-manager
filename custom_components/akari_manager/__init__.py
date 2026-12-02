@@ -11,7 +11,7 @@ import aiohttp
 from homeassistant.components.persistent_notification import async_create as pn_create
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, ServiceCall
-from homeassistant.exceptions import ConfigEntryNotReady
+from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryNotReady
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .api_client import AkariApiClient, AkariAuthError, AkariConnectionError
@@ -86,8 +86,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     try:
         await client.get_status()
     except AkariAuthError as err:
-        _LOGGER.error("Authentication failed for %s: %s", device_id, err)
-        return False
+        raise ConfigEntryAuthFailed(f"Invalid API key for {device_id}") from err
     except AkariConnectionError as err:
         raise ConfigEntryNotReady(f"Cannot connect to Akari at {api_url}: {err}") from err
 
@@ -210,6 +209,7 @@ def _register_services(hass: HomeAssistant) -> None:
 
     import voluptuous as vol
     from homeassistant.helpers import config_validation as cv
+    from homeassistant.helpers.service import async_register_admin_service
 
     section_selector = vol.In(CONFIG_SECTIONS)
 
@@ -225,7 +225,8 @@ def _register_services(hass: HomeAssistant) -> None:
         ),
     )
 
-    hass.services.async_register(
+    async_register_admin_service(
+        hass,
         DOMAIN,
         SERVICE_UPDATE_CONFIG_SECTION,
         handle_update_config_section,

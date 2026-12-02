@@ -3,3 +3,6 @@
 
 # Backups
 *.bak
+
+__pycache__/
+*.pyc

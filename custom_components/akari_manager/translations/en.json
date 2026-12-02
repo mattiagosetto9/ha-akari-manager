@@ -30,6 +30,13 @@
         "data": {
           "api_key": "API Key (optional)"
         }
+      },
+      "reauth_confirm": {
+        "title": "New API key",
+        "description": "The API key for **{name}** is no longer valid. Enter the current one (.env file on the device).",
+        "data": {
+          "api_key": "API Key"
+        }
       }
     },
     "error": {
@@ -39,7 +46,8 @@
       "unknown": "Unexpected error occurred."
     },
     "abort": {
-      "already_configured": "This Akari device is already configured."
+      "already_configured": "This Akari device is already configured.",
+      "reauth_successful": "API key updated."
     }
   },
   "options": {
@@ -47,6 +55,7 @@
       "init": {
         "title": "Akari Manager Options",
         "data": {
+          "host": "Host / IP address",
           "port": "Port",
           "api_key": "API Key"
         }
@@ -54,7 +63,8 @@
     },
     "error": {
       "cannot_connect": "Unable to connect with the new settings.",
-      "invalid_auth": "Invalid API key."
+      "invalid_auth": "Invalid API key.",
+      "different_device": "A different Akari device answers at this address."
     }
   }
 }

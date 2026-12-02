@@ -16,12 +16,15 @@ custom_components/akari_manager/
   services.yaml        — definizione servizi HA
 ```
 
-## Versione corrente: 2.6.0
+## Versione corrente: 2.7.0
 
 ## Architettura
 
 - **Niente entita' ne' dispositivi** (v2.6.0): `async_setup_entry` rimuove a ogni avvio quelle rimaste dalle versioni precedenti (entita' e dispositivo della config entry). Gli stessi entity_id (`sensor.<istanza>_uptime`, `_ram_utilizzata`, `_ram_totale`, `binary_sensor.<istanza>_filesystem_overlay`, `button.<istanza>_riavvia_servizio`) li crea il firmware via MQTT. Nessun polling: l'API si chiama solo dal pannello e dai servizi.
 - `hass.data[DOMAIN][entry_id]` e' l'`AkariApiClient` della entry.
+- Scritture solo per amministratori: WS `config_update` e `restart` con `require_admin`, servizio `update_config_section` registrato come admin service. Le letture restano aperte.
+- API key rifiutata all'avvio → `ConfigEntryAuthFailed` → flusso di reauth (`reauth_confirm`). Le opzioni cambiano host, porta e chiave (verifica che risponda lo stesso `device_id`) e ricaricano la entry.
+- Versione minima HA in `hacs.json`: 2024.11.0 (`_get_reauth_entry`, `async_update_reload_and_abort(data_updates=...)`, `StaticPathConfig`).
 - **Pannello**: vanilla web component, NO LitElement/build tools, NO auto-refresh
 - **Config editor (v2.5)**: engine generico potenziato — nome entita' come **campo virtuale `_name`** (il firmware lo legge/scrive come commento eol YAML, non come chiave), **dropdown adapter** da `GET /api/adapters` (WS `akari_manager/adapters`), **add/remove** campi opzionali (`feedback`/`static` per switch/light, `input` per binary_sensor via `ENTITY_OPT` in `panel.js`). Degrada su firmware vecchio (adapter come text, niente `_name`).
 

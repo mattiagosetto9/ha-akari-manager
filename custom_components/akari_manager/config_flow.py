@@ -4,6 +4,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+from collections.abc import Mapping
 from typing import Any
 
 import aiohttp
@@ -261,6 +262,45 @@ class AkariManagerConfigFlow(ConfigFlow, domain=DOMAIN):
             errors=errors,
         )
 
+    async def async_step_reauth(
+        self, entry_data: Mapping[str, Any]
+    ) -> ConfigFlowResult:
+        return await self.async_step_reauth_confirm()
+
+    async def async_step_reauth_confirm(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        errors: dict[str, str] = {}
+        entry = self._get_reauth_entry()
+        if user_input is not None:
+            api_key = user_input.get(CONF_API_KEY, "").strip()
+            client = AkariApiClient(
+                entry.data[CONF_API_URL], api_key, async_get_clientsession(self.hass)
+            )
+            try:
+                await client.get_status()
+            except AkariAuthError:
+                errors["base"] = "invalid_auth"
+            except AkariConnectionError:
+                errors["base"] = "cannot_connect"
+            else:
+                return self.async_update_reload_and_abort(
+                    entry, data_updates={CONF_API_KEY: api_key}
+                )
+
+        return self.async_show_form(
+            step_id="reauth_confirm",
+            description_placeholders={"name": entry.title},
+            data_schema=vol.Schema(
+                {
+                    vol.Required(CONF_API_KEY): TextSelector(
+                        TextSelectorConfig(type=TextSelectorType.PASSWORD)
+                    ),
+                }
+            ),
+            errors=errors,
+        )
+
     @staticmethod
     @callback
     def async_get_options_flow(config_entry: ConfigEntry) -> AkariOptionsFlow:
@@ -295,33 +335,43 @@ class AkariOptionsFlow(OptionsFlow):
             current_port = DEFAULT_PORT
 
         if user_input is not None:
+            new_host = user_input.get(CONF_HOST, current_host).strip()
             new_port = int(user_input.get(CONF_PORT, current_port))
             new_key = user_input.get(CONF_API_KEY, current_key).strip()
-            new_url = _build_api_url(current_host, new_port)
+            new_url = _build_api_url(new_host, new_port)
 
             session = async_get_clientsession(self.hass)
             client = AkariApiClient(new_url, new_key, session)
             try:
-                await client.get_status()
+                status = await client.get_status()
             except AkariAuthError:
                 errors["base"] = "invalid_auth"
             except AkariConnectionError:
                 errors["base"] = "cannot_connect"
             else:
-                self.hass.config_entries.async_update_entry(
-                    self._config_entry,
-                    data={
-                        **self._config_entry.data,
-                        CONF_API_URL: new_url,
-                        CONF_API_KEY: new_key,
-                    },
-                )
-                return self.async_create_entry(title="", data={})
+                device_id = self._config_entry.data.get(CONF_DEVICE_ID)
+                found_id = status.get("id") or status.get("device_id")
+                if found_id and device_id and found_id != device_id:
+                    errors["base"] = "different_device"
+                else:
+                    self.hass.config_entries.async_update_entry(
+                        self._config_entry,
+                        data={
+                            **self._config_entry.data,
+                            CONF_API_URL: new_url,
+                            CONF_API_KEY: new_key,
+                        },
+                    )
+                    self.hass.config_entries.async_schedule_reload(self._config_entry.entry_id)
+                    return self.async_create_entry(title="", data={})
 
         return self.async_show_form(
             step_id="init",
             data_schema=vol.Schema(
                 {
+                    vol.Required(CONF_HOST, default=current_host): TextSelector(
+                        TextSelectorConfig(type=TextSelectorType.TEXT)
+                    ),
                     vol.Optional(CONF_PORT, default=current_port): int,
                     vol.Optional(CONF_API_KEY, default=current_key): TextSelector(
                         TextSelectorConfig(type=TextSelectorType.PASSWORD)
