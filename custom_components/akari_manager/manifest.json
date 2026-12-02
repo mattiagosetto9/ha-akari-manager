@@ -1,7 +1,7 @@
 {
   "domain": "akari_manager",
   "name": "Akari Manager",
-  "version": "3.0.0",
+  "version": "3.0.1",
   "dependencies": ["mqtt", "http", "frontend", "panel_custom"],
   "requirements": [],
   "codeowners": [],

@@ -22,7 +22,7 @@ custom_components/akari_manager/
 tests/frontend/      test node --test della logica (entities, pins)
 ```
 
-## Versione corrente: 3.0.0
+## Versione corrente: 3.0.1
 
 ## Architettura
 
