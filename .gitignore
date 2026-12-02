@@ -6,3 +6,6 @@
 
 __pycache__/
 *.pyc
+._*
+.DS_Store
+node_modules/

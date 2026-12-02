@@ -1,39 +1,51 @@
 # Akari Manager — Integrazione Home Assistant (HACS)
 
-Custom component HA per gestire dispositivi Akari: pannello sidebar (diagnostica + config editor) e servizi verso la REST API del firmware. Nessuna entita' e nessun dispositivo: dalla v2.6.0 RAM, uptime, overlay e riavvio li pubblica il firmware via MQTT discovery, sotto l'unico dispositivo MQTT dell'istanza.
+Custom component HA per gestire i dispositivi Akari: pannello nella barra laterale (stato e configurazione) e servizi verso la REST API del firmware. Nessuna entita' e nessun dispositivo: RAM, uptime, overlay e riavvio li pubblica il firmware via MQTT discovery, sotto l'unico dispositivo MQTT dell'istanza.
 
 ## Struttura
 
 ```
 custom_components/akari_manager/
-  __init__.py          — async_setup (panel + WS) + async_setup_entry (client API, rimozione entita'/dispositivi legacy)
-  config_flow.py       — UI setup/discovery MQTT
-  api_client.py        — client HTTP verso firmware REST API
-  websocket_api.py     — WS handlers per il pannello frontend
-  const.py             — costanti, path API, CONFIG_SECTIONS
-  frontend/panel.js    — pannello sidebar vanilla web component
-  manifest.json        — metadata (versione, dependencies)
-  services.yaml        — definizione servizi HA
+  __init__.py        setup/unload della entry: client API, rimozione entita'/dispositivi legacy
+  panel.py           registra pannello e cartella frontend versionata (/akari_manager_static/<hash>/)
+  websocket_api.py   comandi del pannello: devices, overview, config, config_save, restart
+  services.py        servizi HA get_config_section, update_config_section (admin), get_devices
+  api_client.py      client HTTP verso il firmware (AkariError, AkariConnectionError, AkariAuthError, AkariRequestError)
+  config_flow.py     setup (MQTT o manuale), reauth, opzioni (host, porta, chiave)
+  const.py           costanti, CONFIG_SECTIONS
+  frontend/
+    akari-panel.js   <akari-manager-panel>: intestazione, scelta dispositivo, schede, barra di salvataggio, dialoghi
+    views/           status-view, io-view, entity-editor, boards-view, system-view
+    ui/              styles (variabili del tema HA), controls (campi, toggle, scelta pin), dialog
+    lib/             api, model (DeviceModel: sezioni, originale, modifiche), entities, pins (adattatori, uso pin, validazione), schema (campi in italiano con default del firmware), format, icons
+    vendor/          lit.js (Lit 3.3.1, file unico) e NOTICE
+tests/frontend/      test node --test della logica (entities, pins)
 ```
 
-## Versione corrente: 2.7.0
+## Versione corrente: 3.0.0
 
 ## Architettura
 
-- **Niente entita' ne' dispositivi** (v2.6.0): `async_setup_entry` rimuove a ogni avvio quelle rimaste dalle versioni precedenti (entita' e dispositivo della config entry). Gli stessi entity_id (`sensor.<istanza>_uptime`, `_ram_utilizzata`, `_ram_totale`, `binary_sensor.<istanza>_filesystem_overlay`, `button.<istanza>_riavvia_servizio`) li crea il firmware via MQTT. Nessun polling: l'API si chiama solo dal pannello e dai servizi.
-- `hass.data[DOMAIN][entry_id]` e' l'`AkariApiClient` della entry.
-- Scritture solo per amministratori: WS `config_update` e `restart` con `require_admin`, servizio `update_config_section` registrato come admin service. Le letture restano aperte.
-- API key rifiutata all'avvio → `ConfigEntryAuthFailed` → flusso di reauth (`reauth_confirm`). Le opzioni cambiano host, porta e chiave (verifica che risponda lo stesso `device_id`) e ricaricano la entry.
-- Versione minima HA in `hacs.json`: 2024.11.0 (`_get_reauth_entry`, `async_update_reload_and_abort(data_updates=...)`, `StaticPathConfig`).
-- **Pannello**: vanilla web component, NO LitElement/build tools, NO auto-refresh
-- **Config editor (v2.5)**: engine generico potenziato — nome entita' come **campo virtuale `_name`** (il firmware lo legge/scrive come commento eol YAML, non come chiave), **dropdown adapter** da `GET /api/adapters` (WS `akari_manager/adapters`), **add/remove** campi opzionali (`feedback`/`static` per switch/light, `input` per binary_sensor via `ENTITY_OPT` in `panel.js`). Degrada su firmware vecchio (adapter come text, niente `_name`).
+- Frontend in Lit, file unico in `vendor/`, moduli ES senza build. La cartella e' servita con l'hash dei file nel percorso: ogni versione ha URL nuovi, quindi niente cache vecchia.
+- Il pannello carica tutte le 15 sezioni in una chiamata (`akari_manager/config`), lavora su una copia (`DeviceModel`) e salva solo le sezioni cambiate in una chiamata (`config_save`, admin). Nessun aggiornamento automatico: Stato si aggiorna col pulsante.
+- Le entita' (luci, switch, tapparelle, ingressi, sensori) sono una vista unica sulle 5 sezioni del firmware; `lib/entities.js` legge e riscrive senza perdere campi sconosciuti, ordine e nomi (`_name` = commento eol per switch/luci/ingressi, `name` per tapparelle/sensori). `command_whitelist` diventa l'interruttore «Ripristina l'ultimo comando».
+- Validazione prima del salvataggio (`lib/pins.js`): chip mancante o vuoto, pin fuori range o gia' usato (ingresso letto come ritorno di stato e come sensore binario con lo stesso topic e' ammesso), topic duplicati o non validi, chip con lo stesso indirizzo, sensori Modbus/1-Wire incompleti.
+- Topic di entita' gia' salvate non modificabili dal pannello (cambiarli crea entita' nuove in HA).
+- Scritture solo per amministratori (WS `config_save` e `restart`, servizio `update_config_section`).
+- API key rifiutata → `ConfigEntryAuthFailed` → reauth. Opzioni: host, porta, chiave, con verifica del `device_id` e ricarica della entry.
+- Versione minima HA 2024.11.0.
 
-## CONFIG_SECTIONS (15, devono matchare `ALL_FILES` del firmware)
+## Limiti del firmware che il pannello rispetta
 
-Sistema: `system`, `mqtt` | Adattatori: `mcp`, `pca`, `pcf`, `gpio`, `modbus`, `onewire`, `display`, `inverter` | Entita': `switches`, `lights`, `covers`, `sensors`, `binary_sensors`
+- Il salvataggio di una sezione riscrive il file: i commenti scritti a mano si perdono (restano i nomi delle entita'). Il pannello lo dice prima di salvare.
+- Il firmware unisce le chiavi di primo livello (`dict.update`): un chip gia' salvato non si puo' togliere. Si possono togliere solo quelli aggiunti e non ancora salvati.
 
-## Regole critiche
+## Test
 
-- Pannello: NO auto-refresh, solo pulsante "Aggiorna" manuale
+`node --test tests/frontend/*.test.mjs`. Prove visive su pagina locale con dati finti/letti dal dispositivo e Playwright: mai installare un Home Assistant di prova.
+
+## Regole
+
+- Pannello senza aggiornamento automatico
 - Dependencies manifest: `mqtt`, `http`, `frontend`, `panel_custom`
 - Repo: `git@github.com:mattiagosetto9/ha-akari-manager.git`, branch `main`

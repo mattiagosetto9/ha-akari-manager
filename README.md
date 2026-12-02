@@ -5,7 +5,7 @@ Custom component that integrates Akari firmware nodes into Home Assistant.
 ## Features
 
 - **MQTT Discovery**: automatically finds Akari devices from retained `home/+/info` messages
-- **Sidebar panel**: real-time diagnostics (MCP, PCA, PCF, GPIO, Modbus, DS18B20, INA3221) + schema-aware config editor
+- **Sidebar panel**: device status and a guided configuration editor
 - **HA Services**: read/write config sections via `akari_manager.*` services
 
 ## Architectural principle
@@ -36,26 +36,14 @@ Enter the device IP, port (default 8080), and optional API key.
 
 ## Sidebar panel
 
-The integration adds an **Akari Manager** panel in the HA sidebar with two tabs:
+Admin-only panel, in Italian, following the Home Assistant theme (light and dark):
 
-### Diagnostica
+- **Stato**: firmware version, uptime, CPU temperature, memory, SD protection, I/O expander chips, Modbus devices, sensors; manual refresh and a separate, confirmed restart.
+- **Ingressi e uscite**: one searchable list of lights, switches, covers, inputs and sensors across the five firmware sections. Each item opens an editor with chip/pin pickers that show which pins are already used, pulse or latching behaviour, state feedback, "restore last command after restart", and type-specific sensor fields (1-Wire, Modbus, CPU, INA3221).
+- **Schede**: expander chips with a pin map, CPU GPIO, Modbus ports and devices, 1-Wire and CPU temperature, OLED display, inverter.
+- **Sistema**: instance, timing, reliability, API, log and MQTT settings with units and firmware defaults.
 
-Hardware status overview with manual refresh button:
-- **Sistema**: version, CPU temp, RAM, uptime, overlay status
-- **MCP23017 / PCA9555 / PCF8574**: per-chip online status, I2C addresses
-- **GPIO**: chip path and availability
-- **Modbus**: adapter status, per-device connection state
-- **Sensori**: DS18B20 count, CPU temp, INA3221 channels
-
-### Configurazione
-
-Schema-aware YAML editor over the **15** config sections (system, mqtt, mcp, pca, pcf, gpio, modbus, onewire, display, inverter, switches, lights, covers, sensors, binary_sensors). Edit and save directly to the device. Features:
-- **Entity name** shown at the top of each entity — for switches/lights/binary_sensors the name is stored by the firmware as a YAML **comment** (`# Name`), not a data key.
-- **Adapter dropdowns** populated from the device's resolved adapters (`GET /api/adapters`).
-- **Add/remove optional fields** (e.g. `feedback`, `static` on switches/lights; `input` on binary_sensors).
-- Non-destructive save on the firmware side (no comment loss, no key reordering).
-
-> Requires firmware with name-as-comment support and `/api/adapters`; degrades gracefully on older firmware (adapters shown as free text, no name field).
+Changes are kept in the browser until **Salva**, which writes only the changed sections after validation (missing chips, pin conflicts, duplicate topics, duplicate chip addresses). The firmware applies them after a restart.
 
 ## Services
 

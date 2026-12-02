@@ -24,7 +24,7 @@ from homeassistant.helpers.selector import (
     TextSelectorType,
 )
 
-from .api_client import AkariApiClient, AkariAuthError, AkariConnectionError
+from .api_client import AkariApiClient, AkariAuthError, AkariError
 from .const import (
     CONF_API_KEY,
     CONF_API_URL,
@@ -175,7 +175,7 @@ class AkariManagerConfigFlow(ConfigFlow, domain=DOMAIN):
                 device_id = status.get("id") or status.get("device_id") or host
             except AkariAuthError:
                 errors["base"] = "invalid_auth"
-            except AkariConnectionError:
+            except AkariError:
                 errors["base"] = "cannot_connect"
             else:
                 await self.async_set_unique_id(device_id)
@@ -229,7 +229,7 @@ class AkariManagerConfigFlow(ConfigFlow, domain=DOMAIN):
                 resolved_id = status.get("id") or status.get("device_id") or device_id
             except AkariAuthError:
                 errors["base"] = "invalid_auth"
-            except AkariConnectionError:
+            except AkariError:
                 errors["base"] = "cannot_connect"
             else:
                 await self.async_set_unique_id(resolved_id)
@@ -281,7 +281,7 @@ class AkariManagerConfigFlow(ConfigFlow, domain=DOMAIN):
                 await client.get_status()
             except AkariAuthError:
                 errors["base"] = "invalid_auth"
-            except AkariConnectionError:
+            except AkariError:
                 errors["base"] = "cannot_connect"
             else:
                 return self.async_update_reload_and_abort(
@@ -346,7 +346,7 @@ class AkariOptionsFlow(OptionsFlow):
                 status = await client.get_status()
             except AkariAuthError:
                 errors["base"] = "invalid_auth"
-            except AkariConnectionError:
+            except AkariError:
                 errors["base"] = "cannot_connect"
             else:
                 device_id = self._config_entry.data.get(CONF_DEVICE_ID)
